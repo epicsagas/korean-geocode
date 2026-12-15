@@ -1,6 +1,6 @@
 # Korean Geocoder
 
-[![Go Version](https://img.shields.io/badge/Go-1.23%2B-00ADD8?style=flat&logo=go)](https://go.dev/)
+[![Go Version](https://img.shields.io/badge/Go-1.26%2B-00ADD8?style=flat&logo=go)](https://go.dev/)
 [![Go Reference](https://pkg.go.dev/badge/github.com/epicsagas/korean-geocode.svg)](https://pkg.go.dev/github.com/epicsagas/korean-geocode)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Go Report Card](https://goreportcard.com/badge/github.com/epicsagas/korean-geocode)](https://goreportcard.com/report/github.com/epicsagas/korean-geocode)
@@ -27,10 +27,10 @@
 ## 📦 설치
 
 ```bash
-go get github.com/epicsagas/korean-geocode
+go get github.com/epicsagas/korean-geocode/pkg/geoapi
 ```
 
-**최소 요구사항**: Go 1.23 이상
+**최소 요구사항**: Go 1.26 이상
 
 ## 🚀 빠른 시작
 
@@ -54,7 +54,7 @@ package main
 
 import (
     "github.com/gin-gonic/gin"
-    "github.com/epicsagas/korean-geocode"
+    "github.com/epicsagas/korean-geocode/pkg/geoapi"
 )
 
 func main() {
@@ -88,7 +88,7 @@ package main
 import (
     "log"
     "github.com/gin-gonic/gin"
-    "github.com/epicsagas/korean-geocode"
+    "github.com/epicsagas/korean-geocode/pkg/geoapi"
 )
 
 func main() {
@@ -113,7 +113,7 @@ import (
     "log"
     "time"
     "github.com/gin-gonic/gin"
-    "github.com/epicsagas/korean-geocode"
+    "github.com/epicsagas/korean-geocode/pkg/geoapi"
 )
 
 func main() {
@@ -173,7 +173,7 @@ func main() {
         log.Fatal(err)
     }
 
-    fmt.Printf("위도: %f, 경도: %f\n", result.Data.Lat, result.Data.Lng)
+    fmt.Printf("위도: %f, 경도: %f\n", result.Data.Latitude, result.Data.Longitude)
     fmt.Printf("Provider: %s\n", result.Data.Provider)
 }
 ```
@@ -185,6 +185,7 @@ package main
 
 import (
     "context"
+    "fmt"
     "time"
     "github.com/epicsagas/korean-geocode/pkg/domain"
     "github.com/epicsagas/korean-geocode/pkg/provider"
@@ -240,6 +241,8 @@ package main
 
 import (
     "context"
+    "fmt"
+    "log"
     "github.com/epicsagas/korean-geocode/pkg/provider"
 )
 
@@ -314,7 +317,7 @@ GLOBAL_PROVIDER_ORDER=google,kakao
 
 - **vWorld**: [Geocoder API 가이드](https://www.vworld.kr/dev/v4dv_geocoderguide2_s001.do) - 공공 데이터 무료 API, 일 4만건
 - **Kakao Local**: [로컬 API 개발 가이드](https://developers.kakao.com/docs/latest/ko/local/dev-guide) - 일 10만건 무료
-- **Naver Maps**: [Geocoding API 명세](https://api.ncloud-docs.com/docs/ai-naver-mapsgeocoding-geocode) - ⚠️ [새로운 맵스 API로 전환 공지](https://www.gov-ncloud.com/v2/support/notice/all/499) (월 600건 무료, 이후 건당 0.1원)
+- **Naver Maps**: [Geocoding API 명세](https://api.ncloud-docs.com/docs/application-maps-geocoding) - 새로운 맵스 API 엔드포인트(`maps.apigw.ntruss.com`) 사용 ([전환 공지](https://www.gov-ncloud.com/v2/support/notice/all/499), 월 600건 무료, 이후 건당 0.1원)
 - **Google Maps**: [Geocoding API Overview](https://developers.google.com/maps/documentation/geocoding/overview) - 월 $200 크레딧
 
 ## 🔧 API 명세
@@ -626,7 +629,7 @@ go test -bench=. ./...
 
 ## 📜 라이선스
 
-이 프로젝트는 MIT 라이선스 하에 배포됩니다. 자세한 내용은 [LICENSE](LICENSE) 파일을 참조하세요.
+이 프로젝트는 Apache License 2.0 라이선스 하에 배포됩니다. 자세한 내용은 [LICENSE](LICENSE) 파일을 참조하세요.
 
 **Third-Party API 이용약관:**
 - [Google Maps Platform Terms of Service](https://cloud.google.com/maps-platform/terms)
@@ -701,10 +704,10 @@ A: 현재는 주소→좌표 변환만 지원합니다. Reverse Geocoding은 향
 ## Installation
 
 ```bash
-go get github.com/epicsagas/korean-geocode
+go get github.com/epicsagas/korean-geocode/pkg/geoapi
 ```
 
-**Requirements**: Go 1.23+
+**Requirements**: Go 1.26+
 
 ## Quick Start
 
@@ -713,7 +716,7 @@ package main
 
 import (
     "github.com/gin-gonic/gin"
-    "github.com/epicsagas/korean-geocode"
+    "github.com/epicsagas/korean-geocode/pkg/geoapi"
 )
 
 func main() {

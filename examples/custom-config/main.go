@@ -15,6 +15,8 @@ func main() {
 	// API 키 설정 (환경변수 대신)
 	cfg.Google.APIKey = "your_google_api_key"
 	cfg.Kakao.APIKey = "your_kakao_api_key"
+	cfg.Naver.ClientID = "your_naver_client_id"
+	cfg.Naver.ClientSecret = "your_naver_client_secret"
 	cfg.VWorld.APIKey = "your_vworld_api_key"
 
 	// 타임아웃 커스터마이징

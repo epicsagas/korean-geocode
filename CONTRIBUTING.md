@@ -198,7 +198,7 @@ GitHub에서 Pull Request를 생성하세요.
 이렇게 됨
 
 ## 환경
-- Go 버전: 1.23.0
+- Go 버전: 1.26.0
 - OS: macOS 14.0
 - Korean Geocoder 버전: v0.1.0
 

@@ -7,7 +7,7 @@
 ### 1단계: 패키지 설치
 
 ```bash
-go get github.com/epicsagas/korean-geocode
+go get github.com/epicsagas/korean-geocode/pkg/geoapi
 ```
 
 ### 2단계: .env 파일 생성
@@ -30,9 +30,8 @@ VWORLD_API_KEY=your_vworld_api_key
 package main
 
 import (
-    "log"
     "github.com/gin-gonic/gin"
-    "github.com/epicsagas/korean-geocode"
+    "github.com/epicsagas/korean-geocode/pkg/geoapi"
 )
 
 func main() {
@@ -71,7 +70,7 @@ package main
 import (
     "log"
     "github.com/gin-gonic/gin"
-    "github.com/epicsagas/korean-geocode"
+    "github.com/epicsagas/korean-geocode/pkg/geoapi"
 )
 
 func main() {
@@ -102,7 +101,7 @@ import (
     "log"
     "time"
     "github.com/gin-gonic/gin"
-    "github.com/epicsagas/korean-geocode"
+    "github.com/epicsagas/korean-geocode/pkg/geoapi"
 )
 
 func main() {
@@ -163,7 +162,7 @@ package main
 import (
     "fmt"
     "log"
-    "github.com/epicsagas/korean-geocode"
+    "github.com/epicsagas/korean-geocode/pkg/geoapi"
 )
 
 func main() {
@@ -180,8 +179,8 @@ func main() {
     }
 
     fmt.Printf("Provider: %s\n", result.Data.Provider)
-    fmt.Printf("위도: %f\n", result.Data.Lat)
-    fmt.Printf("경도: %f\n", result.Data.Lng)
+    fmt.Printf("위도: %f\n", result.Data.Latitude)
+    fmt.Printf("경도: %f\n", result.Data.Longitude)
     fmt.Printf("주소: %s\n", result.Data.Address)
     fmt.Printf("Fallback History: %v\n", result.FallbackHistory)
 }
@@ -307,7 +306,7 @@ go run main.go
 
 1. **API 키 관리**: 프로덕션 환경에서는 환경변수나 비밀 관리 시스템 사용 권장
 2. **모듈 경로**: `go.mod`에서 `github.com/epicsagas/korean-geocode`를 실제 경로로 변경
-3. **최소 요구사항**: Go 1.23 이상
+3. **최소 요구사항**: Go 1.26 이상
 4. **Rate Limiting**:
    - Kakao API: 일일 30만건 제한 (기본값)
    - Naver API: 일일 10만건 제한 (기본값)

@@ -150,7 +150,7 @@ limiter.SetQuota("google", 10000) // 일일 10,000건으로 제한
 
 ```bash
 # 의존성 취약점 검사
-go list -json -m all | nancy sleuth
+govulncheck ./...
 ```
 
 ## 보안 연락처

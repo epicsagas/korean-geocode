@@ -231,3 +231,5 @@ build-errors.log
 
 .claude/
 .cursor/
+examples/simple-gin/simple-gin
+examples/custom-config/custom-config

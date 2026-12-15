@@ -5,7 +5,7 @@
 **(High-Availability Hybrid Geocoding System Technical White Paper)**
 
 버전: 1.2.0
-작성 기준: Go 1.23+ 기반
+작성 기준: Go 1.26+ 기반
 대상 API: Google Maps Platform, Kakao Local API, Naver Maps Geocoding API, V-World(국토교통부)
 
 ---
