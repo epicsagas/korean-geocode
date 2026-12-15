@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -23,7 +24,7 @@ func NewKakaoProvider(apiKey string) *KakaoProvider {
 	return &KakaoProvider{
 		apiKey:  apiKey,
 		baseURL: "https://dapi.kakao.com/v2/local/search/address.json",
-		client:  &http.Client{},
+		client:  newHTTPClient(),
 	}
 }
 
@@ -49,10 +50,10 @@ func (k *KakaoProvider) Geocode(ctx context.Context, query string) (*domain.GeoR
 	// 요청 실행
 	resp, err := k.client.Do(req)
 	if err != nil {
-		if ctx.Err() == context.DeadlineExceeded {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			return nil, domain.ErrProviderTimeout
 		}
-		return nil, fmt.Errorf("request failed: %w", err)
+		return nil, fmt.Errorf("request failed: %w", sanitizeHTTPError(err))
 	}
 	defer resp.Body.Close()
 
@@ -61,13 +62,12 @@ func (k *KakaoProvider) Geocode(ctx context.Context, query string) (*domain.GeoR
 		return nil, domain.ErrQuotaExceeded
 	}
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("unexpected status code %d: %s", resp.StatusCode, string(body))
+		return nil, fmt.Errorf("unexpected status code %d: %s", resp.StatusCode, readErrorBody(resp.Body))
 	}
 
 	// 응답 파싱
 	var kakaoResp KakaoGeocodeResponse
-	if err := json.NewDecoder(resp.Body).Decode(&kakaoResp); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxResponseBodySize)).Decode(&kakaoResp); err != nil {
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 

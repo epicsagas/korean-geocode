@@ -25,6 +25,9 @@ var (
 	// 지번주소 패턴: 동/읍/면/리 + 번지
 	// 예: "서초동 1234-5", "삼평동 681"
 	parcelPattern = regexp.MustCompile(`[가-힣]+(?:동|읍|면|리)\s+\d+(?:-\d+)?`)
+
+	// 연속 공백 정규화 패턴
+	multiSpacePattern = regexp.MustCompile(`\s+`)
 )
 
 // CleanAddress는 주소를 정제합니다
@@ -36,7 +39,7 @@ func CleanAddress(address string) string {
 	cleaned := dongParenthesesPattern.ReplaceAllString(address, "")
 
 	// 2. 연속된 공백을 단일 공백으로
-	cleaned = regexp.MustCompile(`\s+`).ReplaceAllString(cleaned, " ")
+	cleaned = multiSpacePattern.ReplaceAllString(cleaned, " ")
 
 	// 3. 앞뒤 공백 제거
 	cleaned = strings.TrimSpace(cleaned)

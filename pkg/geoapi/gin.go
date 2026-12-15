@@ -1,11 +1,19 @@
 package geoapi
 
 import (
+	"context"
+	"errors"
+	"log"
 	"net/http"
+	"strings"
+	"unicode/utf8"
 
+	"github.com/epicsagas/korean-geocode/pkg/domain"
 	"github.com/epicsagas/korean-geocode/pkg/router"
 	"github.com/gin-gonic/gin"
 )
+
+const maxQueryRunes = 500
 
 // RegisterRoutes는 Gin 라우터에 geocoding 엔드포인트를 등록합니다
 // 기본 경로는 /v1/geocode와 /health입니다
@@ -27,7 +35,7 @@ func (api *GeoAPI) RegisterRoutesWithPrefix(r *gin.Engine, prefix string) {
 // geocodeHandler는 주소를 좌표로 변환하는 Gin 핸들러입니다
 func (api *GeoAPI) geocodeHandler() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		query := c.Query("q")
+		query := strings.TrimSpace(c.Query("q"))
 		if query == "" {
 			c.JSON(http.StatusBadRequest, gin.H{
 				"success": false,
@@ -35,6 +43,17 @@ func (api *GeoAPI) geocodeHandler() gin.HandlerFunc {
 					"code":    "MISSING_PARAMETER",
 					"message": "Missing required parameter",
 					"details": "Query parameter 'q' is required",
+				},
+			})
+			return
+		}
+		if utf8.RuneCountInString(query) > maxQueryRunes {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"success": false,
+				"error": gin.H{
+					"code":    "INVALID_ADDRESS",
+					"message": "Invalid address format",
+					"details": "Query parameter 'q' exceeds maximum length",
 				},
 			})
 			return
@@ -73,14 +92,48 @@ func (api *GeoAPI) healthHandler() gin.HandlerFunc {
 
 // handleGinError는 Gin 컨텍스트에서 에러를 처리합니다
 func (api *GeoAPI) handleGinError(c *gin.Context, err error, query string) {
-	// Domain 에러에 따른 적절한 HTTP 상태 코드와 메시지 반환
-	// 간단한 에러 처리 로직
-	c.JSON(http.StatusInternalServerError, gin.H{
+	safeQuery := strings.NewReplacer("\r", " ", "\n", " ").Replace(query)
+	log.Printf("❌ Geocode error for query '%s': %v", safeQuery, err)
+
+	code := "GEOCODING_FAILED"
+	message := "Failed to geocode address"
+	details := "Failed to geocode the provided address"
+	status := http.StatusInternalServerError
+
+	switch {
+	case errors.Is(err, domain.ErrInvalidAddress):
+		code = "INVALID_ADDRESS"
+		message = "Invalid address format"
+		details = "The provided address format is invalid"
+		status = http.StatusBadRequest
+	case errors.Is(err, domain.ErrProviderTimeout):
+		code = "PROVIDER_TIMEOUT"
+		message = "Provider request timeout"
+		details = "Upstream geocoding provider timed out"
+		status = http.StatusGatewayTimeout
+	case errors.Is(err, domain.ErrProviderUnavailable):
+		code = "PROVIDER_UNAVAILABLE"
+		message = "Provider service unavailable"
+		details = "Upstream geocoding provider is temporarily unavailable"
+		status = http.StatusServiceUnavailable
+	case errors.Is(err, domain.ErrQuotaExceeded):
+		code = "QUOTA_EXCEEDED"
+		message = "Provider quota exceeded"
+		details = "Geocoding provider quota exceeded"
+		status = http.StatusTooManyRequests
+	case errors.Is(err, domain.ErrNoResultsFound):
+		code = "NO_RESULTS"
+		message = "No results found for the given address"
+		details = "No geocoding results found"
+		status = http.StatusNotFound
+	}
+
+	c.JSON(status, gin.H{
 		"success": false,
 		"error": gin.H{
-			"code":    "GEOCODING_FAILED",
-			"message": "Failed to geocode address",
-			"details": err.Error(),
+			"code":    code,
+			"message": message,
+			"details": details,
 		},
 	})
 }
@@ -93,5 +146,5 @@ type GeocodeResponse struct {
 
 // Geocode는 직접 geocoding을 수행하는 헬퍼 함수입니다 (Gin 없이 사용 가능)
 func (api *GeoAPI) Geocode(query string) (*router.GeoRouteResult, error) {
-	return api.Router.Geocode(nil, query)
+	return api.Router.Geocode(context.Background(), query)
 }

@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -23,7 +24,7 @@ func NewGoogleProvider(apiKey string) *GoogleProvider {
 	return &GoogleProvider{
 		apiKey:  apiKey,
 		baseURL: "https://maps.googleapis.com/maps/api/geocode/json",
-		client:  &http.Client{},
+		client:  newHTTPClient(),
 	}
 }
 
@@ -47,22 +48,21 @@ func (g *GoogleProvider) Geocode(ctx context.Context, query string) (*domain.Geo
 	resp, err := g.client.Do(req)
 	if err != nil {
 		// Context timeout 또는 네트워크 에러
-		if ctx.Err() == context.DeadlineExceeded {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			return nil, domain.ErrProviderTimeout
 		}
-		return nil, fmt.Errorf("request failed: %w", err)
+		return nil, fmt.Errorf("request failed: %w", sanitizeHTTPError(err))
 	}
 	defer resp.Body.Close()
 
 	// HTTP 상태 코드 확인
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("unexpected status code %d: %s", resp.StatusCode, string(body))
+		return nil, fmt.Errorf("unexpected status code %d: %s", resp.StatusCode, readErrorBody(resp.Body))
 	}
 
 	// 응답 파싱
 	var googleResp GoogleGeocodeResponse
-	if err := json.NewDecoder(resp.Body).Decode(&googleResp); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxResponseBodySize)).Decode(&googleResp); err != nil {
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 

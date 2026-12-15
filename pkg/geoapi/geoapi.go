@@ -1,6 +1,7 @@
 package geoapi
 
 import (
+	"fmt"
 	"log"
 	"time"
 
@@ -33,9 +34,18 @@ func New() (*GeoAPI, error) {
 
 // NewWithConfig는 제공된 설정으로 새로운 GeoAPI 인스턴스를 생성합니다
 func NewWithConfig(cfg *config.Config) (*GeoAPI, error) {
+	if cfg == nil {
+		return nil, fmt.Errorf("config must not be nil")
+	}
+
 	// Rate Limiter 초기화
 	rateLimiter := ratelimit.NewMemoryRateLimiter()
-	rateLimiter.SetQuota("kakao", cfg.Kakao.DailyQuota)
+	if cfg.Kakao.DailyQuota > 0 {
+		rateLimiter.SetQuota("kakao", cfg.Kakao.DailyQuota)
+	}
+	if cfg.VWorld.DailyQuota > 0 {
+		rateLimiter.SetQuota("vworld", cfg.VWorld.DailyQuota)
+	}
 
 	// Provider 초기화
 	providersMap := make(map[string]domain.Geocoder)
@@ -58,8 +68,25 @@ func NewWithConfig(cfg *config.Config) (*GeoAPI, error) {
 	if cfg.VWorld.APIKey != "" {
 		vworldProvider := provider.NewVWorldProvider(cfg.VWorld.APIKey)
 		vworldWithBreaker := breaker.NewCircuitBreakerWrapper(vworldProvider, cfg.CircuitBreaker)
-		providersMap["vworld"] = vworldWithBreaker
+		var vworldGeocoder domain.Geocoder = vworldWithBreaker
+		if cfg.VWorld.DailyQuota > 0 {
+			vworldGeocoder = ratelimit.NewRateLimiterWrapper(vworldWithBreaker, rateLimiter)
+		}
+		providersMap["vworld"] = vworldGeocoder
 		log.Println("✅ vWorld Provider initialized")
+	}
+
+	if cfg.Naver.ClientID != "" && cfg.Naver.ClientSecret != "" {
+		naverQuota := cfg.Naver.DailyQuota
+		if naverQuota <= 0 {
+			naverQuota = 600
+		}
+		rateLimiter.SetQuota("naver", naverQuota)
+		naverProvider := provider.NewNaverProvider(cfg.Naver.ClientID, cfg.Naver.ClientSecret)
+		naverWithBreaker := breaker.NewCircuitBreakerWrapper(naverProvider, cfg.CircuitBreaker)
+		naverWithLimiter := ratelimit.NewRateLimiterWrapper(naverWithBreaker, rateLimiter)
+		providersMap["naver"] = naverWithLimiter
+		log.Println("✅ Naver Maps Provider initialized")
 	}
 
 	if len(providersMap) == 0 {
@@ -68,7 +95,12 @@ func NewWithConfig(cfg *config.Config) (*GeoAPI, error) {
 	}
 
 	// Smart Router 초기화
-	smartRouter := router.NewSmartRouter(providersMap, cfg.Server.Timeout)
+	smartRouter := router.NewSmartRouterWithOrder(
+		providersMap,
+		cfg.Server.Timeout,
+		cfg.KoreanProviderOrder,
+		cfg.GlobalProviderOrder,
+	)
 	log.Println("✅ Smart Router initialized")
 
 	return &GeoAPI{
@@ -93,7 +125,12 @@ func DefaultConfig() *config.Config {
 			DailyQuota: 300000,
 		},
 		VWorld: config.ProviderConfig{
-			Timeout: 2 * time.Second,
+			Timeout:    2 * time.Second,
+			DailyQuota: 100000,
+		},
+		Naver: config.NaverConfig{
+			Timeout:    2 * time.Second,
+			DailyQuota: 100000,
 		},
 		CircuitBreaker: config.CircuitBreakerConfig{
 			MaxRequests:      10,

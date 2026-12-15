@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -325,4 +326,57 @@ func TestGeoAPI_IntegrationWithRealConfig(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, rec.Code)
 	assert.Contains(t, rec.Body.String(), "healthy")
+}
+
+func TestGeoAPI_DirectGeocode_DoesNotPanic(t *testing.T) {
+	api := setupTestAPIWithRouter()
+	result, err := api.Geocode("서울특별시 강남구")
+	assert.NoError(t, err)
+	assert.NotNil(t, result)
+	assert.Equal(t, "kakao", result.Data.Provider)
+}
+
+func TestGeocodeHandler_QueryTooLong(t *testing.T) {
+	api := setupTestAPIWithRouter()
+	r := gin.New()
+	api.RegisterRoutes(r)
+
+	longQuery := strings.Repeat("가", maxQueryRunes+1)
+	req := httptest.NewRequest(http.MethodGet, "/v1/geocode?q="+longQuery, nil)
+	rec := httptest.NewRecorder()
+
+	r.ServeHTTP(rec, req)
+
+	assert.Equal(t, http.StatusBadRequest, rec.Code)
+	assert.Contains(t, rec.Body.String(), "INVALID_ADDRESS")
+}
+
+func TestGeocodeHandler_DoesNotLeakInternalErrorDetails(t *testing.T) {
+	mockProvider := &MockGeocoder{
+		name:       "kakao",
+		shouldFail: true,
+		err:        errors.New("internal dial tcp 10.0.0.1:443 failed with secret-token"),
+	}
+
+	providers := map[string]domain.Geocoder{
+		"kakao": mockProvider,
+	}
+
+	api := &GeoAPI{
+		Router: router.NewSmartRouter(providers, 5*time.Second),
+		Config: DefaultConfig(),
+	}
+
+	r := gin.New()
+	api.RegisterRoutes(r)
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/geocode?q=서울", nil)
+	rec := httptest.NewRecorder()
+
+	r.ServeHTTP(rec, req)
+
+	assert.Equal(t, http.StatusInternalServerError, rec.Code)
+	assert.Contains(t, rec.Body.String(), "GEOCODING_FAILED")
+	assert.NotContains(t, rec.Body.String(), "10.0.0.1")
+	assert.NotContains(t, rec.Body.String(), "secret-token")
 }

@@ -705,3 +705,17 @@ func TestVWorldProvider_Geocode_NoPointNoItems(t *testing.T) {
 	assert.Nil(t, result)
 	assert.Equal(t, domain.ErrNoResultsFound, err)
 }
+
+func TestVWorldProvider_ErrorRedactsAPIKey(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	server.Close()
+
+	provider := NewVWorldProvider("super-secret-vworld-key")
+	provider.baseURL = server.URL
+
+	result, err := provider.Geocode(context.Background(), "서울 강남구")
+	assert.Error(t, err)
+	assert.Nil(t, result)
+	assert.NotContains(t, err.Error(), "super-secret-vworld-key")
+	assert.Contains(t, err.Error(), "REDACTED")
+}

@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,6 +13,8 @@ import (
 
 	"github.com/epicsagas/korean-geocode/pkg/domain"
 )
+
+var naverKoreanPattern = regexp.MustCompile(`[\x{AC00}-\x{D7A3}\x{1100}-\x{11FF}\x{3130}-\x{318F}]`)
 
 // NaverProvider는 Naver Cloud Platform Maps API를 사용하는 공급자입니다
 type NaverProvider struct {
@@ -45,8 +48,8 @@ func NewNaverProvider(clientID, clientSecret string) *NaverProvider {
 	return &NaverProvider{
 		clientID:     clientID,
 		clientSecret: clientSecret,
-		baseURL:      "https://naveropenapi.apigw.ntruss.com/map-geocode/v2/geocode",
-		client:       &http.Client{},
+		baseURL:      "https://maps.apigw.ntruss.com/map-geocode/v2/geocode",
+		client:       newHTTPClient(),
 	}
 }
 
@@ -74,10 +77,10 @@ func (n *NaverProvider) Geocode(ctx context.Context, query string) (*domain.GeoR
 	// 요청 실행
 	resp, err := n.client.Do(req)
 	if err != nil {
-		if ctx.Err() == context.DeadlineExceeded {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			return nil, domain.ErrProviderTimeout
 		}
-		return nil, fmt.Errorf("request failed: %w", err)
+		return nil, fmt.Errorf("request failed: %w", sanitizeHTTPError(err))
 	}
 	defer resp.Body.Close()
 
@@ -86,13 +89,12 @@ func (n *NaverProvider) Geocode(ctx context.Context, query string) (*domain.GeoR
 		return nil, domain.ErrQuotaExceeded
 	}
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("unexpected status code %d: %s", resp.StatusCode, string(body))
+		return nil, fmt.Errorf("unexpected status code %d: %s", resp.StatusCode, readErrorBody(resp.Body))
 	}
 
 	// 응답 파싱
 	var naverResp NaverGeocodeResponse
-	if err := json.NewDecoder(resp.Body).Decode(&naverResp); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxResponseBodySize)).Decode(&naverResp); err != nil {
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
@@ -126,13 +128,19 @@ func (n *NaverProvider) Geocode(ctx context.Context, query string) (*domain.GeoR
 		address = firstResult.JibunAddress
 	}
 
-	return &domain.GeoResult{
+	result := &domain.GeoResult{
 		Provider:  "naver",
 		Latitude:  latitude,
 		Longitude: longitude,
 		Address:   address,
 		CRS:       "WGS84", // Naver Maps는 WGS84 좌표계 사용
-	}, nil
+	}
+
+	if err := result.ValidateCoordinates(); err != nil {
+		return nil, err
+	}
+
+	return result, nil
 }
 
 // buildURL은 API 요청 URL을 생성합니다
@@ -141,8 +149,7 @@ func (n *NaverProvider) buildURL(query string) string {
 	params.Set("query", query)
 
 	// 한글이 없으면 영문 주소로 간주하여 language=eng 추가
-	koreanPattern := regexp.MustCompile(`[\x{AC00}-\x{D7A3}\x{1100}-\x{11FF}\x{3130}-\x{318F}]`)
-	if !koreanPattern.MatchString(query) {
+	if !naverKoreanPattern.MatchString(query) {
 		params.Set("language", "eng")
 	}
 

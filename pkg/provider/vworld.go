@@ -3,9 +3,9 @@ package provider
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -25,7 +25,7 @@ func NewVWorldProvider(apiKey string) *VWorldProvider {
 	return &VWorldProvider{
 		apiKey:  apiKey,
 		baseURL: "https://api.vworld.kr/req/address", // 명세: HTTPS 사용
-		client:  &http.Client{},
+		client:  newHTTPClient(),
 	}
 }
 
@@ -48,10 +48,10 @@ func (v *VWorldProvider) Geocode(ctx context.Context, query string) (*domain.Geo
 	// 요청 실행
 	resp, err := v.client.Do(req)
 	if err != nil {
-		if ctx.Err() == context.DeadlineExceeded {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			return nil, domain.ErrProviderTimeout
 		}
-		return nil, fmt.Errorf("request failed: %w", err)
+		return nil, fmt.Errorf("request failed: %w", sanitizeHTTPError(err))
 	}
 	defer resp.Body.Close()
 
@@ -60,26 +60,12 @@ func (v *VWorldProvider) Geocode(ctx context.Context, query string) (*domain.Geo
 		return nil, domain.ErrQuotaExceeded
 	}
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("unexpected status code %d: %s", resp.StatusCode, string(body))
+		return nil, fmt.Errorf("unexpected status code %d: %s", resp.StatusCode, readErrorBody(resp.Body))
 	}
 
-	// 응답 본문을 읽어서 로깅 및 파싱
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read response body: %w", err)
-	}
-
-	// 디버깅: 응답 본문 로깅 (최대 2000자)
-	if len(body) > 2000 {
-		log.Printf("🔍 vWorld API response (truncated): %s...", string(body[:2000]))
-	} else {
-		log.Printf("🔍 vWorld API response: %s", string(body))
-	}
-
-	// 응답 파싱
+	// 응답 파싱 (응답 크기 제한 적용)
 	var vworldResp VWorldGeocodeResponse
-	if err := json.Unmarshal(body, &vworldResp); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxResponseBodySize)).Decode(&vworldResp); err != nil {
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
@@ -156,7 +142,6 @@ func (v *VWorldProvider) Geocode(ctx context.Context, query string) (*domain.Geo
 func (v *VWorldProvider) buildURL(address string) string {
 	// 주소 유형 자동 판별 (도로명주소 vs 지번주소)
 	addrType := domain.DetectAddressType(address)
-	log.Printf("🔍 vWorld address type detected: %s for '%s'", addrType, address)
 
 	params := url.Values{}
 	params.Set("service", "address")

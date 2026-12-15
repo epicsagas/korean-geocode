@@ -210,3 +210,17 @@ func TestGoogleProvider_BuildURL(t *testing.T) {
 	assert.Contains(t, url, "address=1600+Amphitheatre+Parkway")
 	assert.Contains(t, url, "key=my-secret-key")
 }
+
+func TestGoogleProvider_ErrorRedactsAPIKey(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	server.Close()
+
+	provider := NewGoogleProvider("super-secret-google-key")
+	provider.baseURL = server.URL
+
+	result, err := provider.Geocode(context.Background(), "1600 Amphitheatre Parkway")
+	assert.Error(t, err)
+	assert.Nil(t, result)
+	assert.NotContains(t, err.Error(), "super-secret-google-key")
+	assert.Contains(t, err.Error(), "REDACTED")
+}

@@ -5,10 +5,18 @@ import (
 	"fmt"
 	"log"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/epicsagas/korean-geocode/pkg/domain"
 )
+
+var koreanPattern = regexp.MustCompile(`[\x{AC00}-\x{D7A3}\x{1100}-\x{11FF}\x{3130}-\x{318F}]`)
+
+func sanitizeLogValue(s string) string {
+	replacer := strings.NewReplacer("\r", " ", "\n", " ")
+	return replacer.Replace(s)
+}
 
 // SmartRouter는 지능형 라우터로 주소 패턴에 따라 적절한 Provider를 선택합니다
 type SmartRouter struct {
@@ -60,7 +68,7 @@ func (r *SmartRouter) Geocode(ctx context.Context, query string) (*GeoRouteResul
 
 	// 주소 정제: 괄호 안 동 정보 제거, 공백 정리
 	cleanedQuery, _ := domain.ParseAddress(query)
-	log.Printf("📝 Address cleaned: '%s' → '%s'", query, cleanedQuery)
+	log.Printf("📝 Address cleaned: '%s' → '%s'", sanitizeLogValue(query), sanitizeLogValue(cleanedQuery))
 
 	// 주소 패턴 분석 및 Provider 순서 결정
 	providerOrder := r.determineProviderOrder(cleanedQuery)
@@ -84,13 +92,13 @@ func (r *SmartRouter) Geocode(ctx context.Context, query string) (*GeoRouteResul
 
 		if err != nil {
 			// 실패 기록 및 상세 로깅
-			log.Printf("❌ Provider '%s' failed for query '%s': %v", providerName, cleanedQuery, err)
+			log.Printf("❌ Provider '%s' failed for query '%s': %v", providerName, sanitizeLogValue(cleanedQuery), err)
 			fallbackHistory = append(fallbackHistory, fmt.Sprintf("%s_failed: %v", providerName, err))
 			continue
 		}
 
 		// 성공
-		log.Printf("✅ Provider '%s' succeeded for query '%s'", providerName, cleanedQuery)
+		log.Printf("✅ Provider '%s' succeeded for query '%s'", providerName, sanitizeLogValue(cleanedQuery))
 		fallbackHistory = append(fallbackHistory, fmt.Sprintf("%s_success", providerName))
 		return &GeoRouteResult{
 			Data:            result,
@@ -105,7 +113,6 @@ func (r *SmartRouter) Geocode(ctx context.Context, query string) (*GeoRouteResul
 // determineProviderOrder는 주소 패턴에 따라 Provider 우선순위를 결정합니다
 func (r *SmartRouter) determineProviderOrder(query string) []string {
 	// 한글 패턴 감지 (유니코드 범위: 가-힣, ㄱ-ㅎ, ㅏ-ㅣ)
-	koreanPattern := regexp.MustCompile(`[\x{AC00}-\x{D7A3}\x{1100}-\x{11FF}\x{3130}-\x{318F}]`)
 	isKorean := koreanPattern.MatchString(query)
 
 	if isKorean {

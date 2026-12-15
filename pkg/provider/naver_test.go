@@ -274,8 +274,49 @@ func TestNaverProvider_Geocode_APIError(t *testing.T) {
 
 func TestNaverProvider_BuildURL(t *testing.T) {
 	provider := NewNaverProvider("test-client-id", "test-client-secret")
-	url := provider.buildURL("경기도 성남시 분당구 불정로 6")
+	koreanURL := provider.buildURL("경기도 성남시 분당구 불정로 6")
 
-	assert.Contains(t, url, "naveropenapi.apigw.ntruss.com")
-	assert.Contains(t, url, "query=")
+	assert.Contains(t, koreanURL, "https://maps.apigw.ntruss.com/map-geocode/v2/geocode")
+	assert.NotContains(t, koreanURL, "naveropenapi.apigw.ntruss.com")
+	assert.Contains(t, koreanURL, "query=")
+	assert.NotContains(t, koreanURL, "language=eng")
+
+	englishURL := provider.buildURL("1600 Amphitheatre Parkway")
+	assert.Contains(t, englishURL, "https://maps.apigw.ntruss.com/map-geocode/v2/geocode")
+	assert.Contains(t, englishURL, "language=eng")
+}
+
+func TestNaverProvider_Geocode_OutOfRangeCoordinates(t *testing.T) {
+	mockResponse := NaverGeocodeResponse{
+		Status: "OK",
+		Addresses: []struct {
+			RoadAddress    string  `json:"roadAddress"`
+			JibunAddress   string  `json:"jibunAddress"`
+			EnglishAddress string  `json:"englishAddress"`
+			X              string  `json:"x"`
+			Y              string  `json:"y"`
+			Distance       float64 `json:"distance"`
+		}{
+			{
+				RoadAddress: "Invalid Location",
+				X:           "181.0",
+				Y:           "91.0",
+			},
+		},
+	}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(mockResponse)
+	}))
+	defer server.Close()
+
+	provider := NewNaverProvider("test-client-id", "test-client-secret")
+	provider.baseURL = server.URL
+
+	result, err := provider.Geocode(context.Background(), "test query")
+
+	assert.Error(t, err)
+	assert.Nil(t, result)
+	assert.Equal(t, domain.ErrInvalidCoordinates, err)
 }

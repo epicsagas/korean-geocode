@@ -19,6 +19,9 @@ func TestDefaultConfig(t *testing.T) {
 	assert.Equal(t, 2*time.Second, cfg.Google.Timeout)
 	assert.Equal(t, 2*time.Second, cfg.Kakao.Timeout)
 	assert.Equal(t, 2*time.Second, cfg.VWorld.Timeout)
+	assert.Equal(t, 100000, cfg.VWorld.DailyQuota)
+	assert.Equal(t, 2*time.Second, cfg.Naver.Timeout)
+	assert.Equal(t, 100000, cfg.Naver.DailyQuota)
 	assert.Equal(t, 300000, cfg.Kakao.DailyQuota)
 	assert.Equal(t, uint32(10), cfg.CircuitBreaker.MaxRequests)
 	assert.Equal(t, uint32(5), cfg.CircuitBreaker.FailureThreshold)
@@ -332,4 +335,27 @@ func TestGeoAPI_Geocode(t *testing.T) {
 	// Should get an error since we're using a fake API key or timeout
 	assert.Error(t, err)
 	assert.Nil(t, result)
+}
+
+func TestNewWithConfig_NaverOnly(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Naver.ClientID = "test-naver-id"
+	cfg.Naver.ClientSecret = "test-naver-secret"
+
+	api, err := NewWithConfig(cfg)
+
+	assert.NoError(t, err)
+	assert.NotNil(t, api)
+	status := api.Router.GetProviderStatus()
+	assert.Equal(t, "available", status["naver"])
+
+	quota, err := api.RateLimiter.GetQuota(context.Background(), "naver")
+	assert.NoError(t, err)
+	assert.Equal(t, 100000, quota)
+}
+
+func TestNewWithConfig_NilConfig(t *testing.T) {
+	api, err := NewWithConfig(nil)
+	assert.Error(t, err)
+	assert.Nil(t, api)
 }
