@@ -8,7 +8,7 @@ import (
 
 	"github.com/epicsagas/korean-geocode/internal/infrastructure/config"
 	"github.com/epicsagas/korean-geocode/pkg/domain"
-	"github.com/sony/gobreaker"
+	"github.com/sony/gobreaker/v2"
 	"github.com/stretchr/testify/assert"
 )
 
