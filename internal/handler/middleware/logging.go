@@ -3,6 +3,7 @@ package middleware
 import (
 	"log"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -38,12 +39,13 @@ func Logging(next http.Handler) http.Handler {
 		// 다음 핸들러 실행
 		next.ServeHTTP(rw, r)
 
-		// 로그 출력
+		// 로그 출력 (개행 문자 제거로 로그 인젝션 방지)
 		duration := time.Since(start)
+		safeURI := strings.NewReplacer("\r", " ", "\n", " ").Replace(r.RequestURI)
 		log.Printf(
 			"%s %s %d %s %dB",
 			r.Method,
-			r.RequestURI,
+			safeURI,
 			rw.statusCode,
 			duration,
 			rw.written,

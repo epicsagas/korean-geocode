@@ -30,7 +30,7 @@ func NewSQLiteRateLimiter(dataDir string) (*SQLiteRateLimiter, error) {
 	}
 
 	// 데이터 디렉토리 생성 (존재하지 않을 경우)
-	if err := os.MkdirAll(dataDir, 0755); err != nil {
+	if err := os.MkdirAll(dataDir, 0750); err != nil {
 		return nil, fmt.Errorf("failed to create data directory: %w", err)
 	}
 

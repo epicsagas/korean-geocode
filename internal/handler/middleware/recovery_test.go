@@ -45,10 +45,10 @@ func TestRecovery_StringPanic(t *testing.T) {
 
 	middleware.ServeHTTP(rec, req)
 
-	// Verify 500 error response
+	// Verify 500 error response without leaking panic payload
 	assert.Equal(t, http.StatusInternalServerError, rec.Code)
 	assert.Contains(t, rec.Body.String(), "Internal Server Error")
-	assert.Contains(t, rec.Body.String(), "something went wrong")
+	assert.NotContains(t, rec.Body.String(), "something went wrong")
 
 	// Verify panic was logged
 	logOutput := buf.String()

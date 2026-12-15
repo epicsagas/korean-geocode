@@ -49,8 +49,8 @@ info:
     Limiting: 일일 쿼터 관리\n- \U0001F5FA️ WGS84 통일: 모든 좌표계를 WGS84로 정규화\n\n## Provider
     우선순위\n- 한글 주소: Kakao → vWorld → Google\n- 영문 주소: Google → Kakao"
   license:
-    name: MIT
-    url: https://opensource.org/licenses/MIT
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
   title: GeoCoding Hybrid API
   version: "1.0"
 paths:

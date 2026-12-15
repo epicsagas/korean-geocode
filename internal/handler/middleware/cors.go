@@ -26,7 +26,26 @@ func CORS(config CORSConfig) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			// CORS 헤더 설정
 			if len(config.AllowOrigins) > 0 {
-				w.Header().Set("Access-Control-Allow-Origin", config.AllowOrigins[0])
+				allowAll := false
+				for _, allowed := range config.AllowOrigins {
+					if allowed == "*" {
+						allowAll = true
+						break
+					}
+				}
+				if allowAll {
+					w.Header().Set("Access-Control-Allow-Origin", "*")
+				} else if origin := r.Header.Get("Origin"); origin != "" {
+					for _, allowed := range config.AllowOrigins {
+						if origin == allowed {
+							w.Header().Set("Access-Control-Allow-Origin", origin)
+							w.Header().Add("Vary", "Origin")
+							break
+						}
+					}
+				} else {
+					w.Header().Set("Access-Control-Allow-Origin", config.AllowOrigins[0])
+				}
 			}
 
 			if len(config.AllowMethods) > 0 {

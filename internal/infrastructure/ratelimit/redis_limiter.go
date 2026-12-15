@@ -94,35 +94,34 @@ func (r *RedisRateLimiter) Allow(ctx context.Context, provider string) (bool, er
 	}
 
 	// 리셋 시간 확인
+	ttl := time.Until(getNextMidnight())
 	resetUnix, err := r.client.Get(ctx, resetKey).Int64()
 	if err == nil {
 		resetAt := time.Unix(resetUnix, 0)
 		if time.Now().After(resetAt) {
-			// 자동 리셋
-			if err := r.client.Set(ctx, usageKey, 0, 0).Err(); err != nil {
+			// 자동 리셋 (TTL 적용)
+			if err := r.client.Set(ctx, usageKey, 0, ttl).Err(); err != nil {
 				return false, err
 			}
 			newResetAt := getNextMidnight()
-			if err := r.client.Set(ctx, resetKey, newResetAt.Unix(), 0).Err(); err != nil {
+			if err := r.client.Set(ctx, resetKey, newResetAt.Unix(), ttl).Err(); err != nil {
 				return false, err
 			}
 		}
 	}
 
-	// 현재 사용량 조회
-	usage, err := r.client.Get(ctx, usageKey).Int()
-	if err != nil && err != redis.Nil {
+	// 원자적 사용량 증가 후 쿼터 확인 (TOCTOU 방지)
+	newUsage, err := r.client.Incr(ctx, usageKey).Result()
+	if err != nil {
 		return false, err
 	}
+	if newUsage == 1 {
+		_ = r.client.Expire(ctx, usageKey, ttl).Err()
+	}
 
-	// 쿼터 확인
-	if usage >= quota {
+	if newUsage > int64(quota) {
+		_ = r.client.Decr(ctx, usageKey).Err()
 		return false, domain.ErrQuotaExceeded
-	}
-
-	// 사용량 증가
-	if err := r.client.Incr(ctx, usageKey).Err(); err != nil {
-		return false, err
 	}
 
 	return true, nil
@@ -155,13 +154,14 @@ func (r *RedisRateLimiter) Reset(ctx context.Context, provider string) error {
 	today := time.Now().Format("2006-01-02")
 	usageKey := fmt.Sprintf("ratelimit:%s:%s:usage", provider, today)
 	resetKey := fmt.Sprintf("ratelimit:%s:%s:reset_at", provider, today)
+	ttl := time.Until(getNextMidnight())
 
-	if err := r.client.Set(ctx, usageKey, 0, 0).Err(); err != nil {
+	if err := r.client.Set(ctx, usageKey, 0, ttl).Err(); err != nil {
 		return err
 	}
 
 	resetAt := getNextMidnight()
-	return r.client.Set(ctx, resetKey, resetAt.Unix(), 0).Err()
+	return r.client.Set(ctx, resetKey, resetAt.Unix(), ttl).Err()
 }
 
 // Close는 Redis 연결을 종료합니다

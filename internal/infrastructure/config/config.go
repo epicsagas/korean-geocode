@@ -48,8 +48,8 @@ func LoadConfig() (*Config, error) {
 			DailyQuota:   viper.GetInt("naver.daily_quota"),
 		},
 		CircuitBreaker: CircuitBreakerConfig{
-			MaxRequests:      uint32(viper.GetInt("circuit_breaker.max_requests")),
-			FailureThreshold: uint32(viper.GetInt("circuit_breaker.failure_threshold")),
+			MaxRequests:      clampNonNegativeUint32(viper.GetInt("circuit_breaker.max_requests")),
+			FailureThreshold: clampNonNegativeUint32(viper.GetInt("circuit_breaker.failure_threshold")),
 			Timeout:          viper.GetDuration("circuit_breaker.timeout"),
 		},
 		RateLimiter: RateLimiterConfig{
@@ -177,4 +177,11 @@ func parseProviderOrder(order string) []string {
 	}
 
 	return result
+}
+
+func clampNonNegativeUint32(v int) uint32 {
+	if v < 0 {
+		return 0
+	}
+	return uint32(v)
 }

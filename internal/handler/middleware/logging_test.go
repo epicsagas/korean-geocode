@@ -216,3 +216,24 @@ func TestResponseWriter_DefaultStatusCode(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, rw.statusCode)
 }
+
+func TestLogging_SanitizesNewlinesInURI(t *testing.T) {
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	defer log.SetOutput(nil)
+
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+
+	middleware := Logging(handler)
+	req := httptest.NewRequest(http.MethodGet, "/test", nil)
+	req.RequestURI = "/test\r\nFAKE_LOG_ENTRY"
+	rec := httptest.NewRecorder()
+
+	middleware.ServeHTTP(rec, req)
+
+	logOutput := buf.String()
+	assert.Contains(t, logOutput, "/test  FAKE_LOG_ENTRY")
+	assert.NotContains(t, logOutput, "\r\nFAKE_LOG_ENTRY")
+}

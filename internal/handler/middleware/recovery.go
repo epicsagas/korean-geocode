@@ -1,7 +1,6 @@
 package middleware
 
 import (
-	"fmt"
 	"log"
 	"net/http"
 	"runtime/debug"
@@ -15,8 +14,8 @@ func Recovery(next http.Handler) http.Handler {
 				// 스택 트레이스 로깅
 				log.Printf("Panic recovered: %v\n%s", err, debug.Stack())
 
-				// 500 Internal Server Error 응답
-				http.Error(w, fmt.Sprintf("Internal Server Error: %v", err), http.StatusInternalServerError)
+				// 500 Internal Server Error 응답 (내부 패닉 메시지 비노출)
+				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			}
 		}()
 

@@ -231,3 +231,31 @@ func TestCORS_ActualRequestAfterPreflight(t *testing.T) {
 	assert.True(t, handlerCalled, "Handler should be called for actual request")
 	assert.Equal(t, http.StatusOK, rec2.Code)
 }
+
+func TestCORS_MultipleOrigins_MatchesOriginHeader(t *testing.T) {
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+
+	config := CORSConfig{
+		AllowOrigins: []string{"https://example.com", "https://test.com"},
+		AllowMethods: []string{"GET"},
+		AllowHeaders: []string{"Content-Type"},
+	}
+	middleware := CORS(config)(handler)
+
+	// Allowed second origin
+	req1 := httptest.NewRequest(http.MethodGet, "/test", nil)
+	req1.Header.Set("Origin", "https://test.com")
+	rec1 := httptest.NewRecorder()
+	middleware.ServeHTTP(rec1, req1)
+	assert.Equal(t, "https://test.com", rec1.Header().Get("Access-Control-Allow-Origin"))
+	assert.Equal(t, "Origin", rec1.Header().Get("Vary"))
+
+	// Disallowed origin
+	req2 := httptest.NewRequest(http.MethodGet, "/test", nil)
+	req2.Header.Set("Origin", "https://evil.com")
+	rec2 := httptest.NewRecorder()
+	middleware.ServeHTTP(rec2, req2)
+	assert.Equal(t, "", rec2.Header().Get("Access-Control-Allow-Origin"))
+}

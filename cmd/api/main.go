@@ -38,8 +38,8 @@ import (
 // @contact.name API Support
 // @contact.url https://github.com/epicsagas/korean-geocode/issues
 
-// @license.name MIT
-// @license.url https://opensource.org/licenses/MIT
+// @license.name Apache 2.0
+// @license.url https://www.apache.org/licenses/LICENSE-2.0.html
 
 // @host localhost:8080
 // @BasePath /
@@ -197,10 +197,13 @@ func main() {
 
 	// HTTP 서버 설정
 	server := &http.Server{
-		Addr:         ":" + cfg.Server.Port,
-		Handler:      handler,
-		ReadTimeout:  10 * time.Second,
-		WriteTimeout: 10 * time.Second,
+		Addr:              ":" + cfg.Server.Port,
+		Handler:           handler,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    1 << 20,
 	}
 
 	// Graceful Shutdown 설정

@@ -1,11 +1,16 @@
 package http
 
 import (
-	"fmt"
+	"errors"
+	"log"
 	"net/http"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/epicsagas/korean-geocode/pkg/domain"
 )
+
+const maxGeocodeQueryRunes = 500
 
 // GeocodeHandler는 geocoding 요청을 처리합니다
 type GeocodeHandler struct {
@@ -39,9 +44,13 @@ func (h *GeocodeHandler) Handle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 쿼리 파라미터 추출
-	query := r.URL.Query().Get("q")
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
 	if query == "" {
 		WriteError(w, "MISSING_PARAMETER", "Missing required parameter", "Query parameter 'q' is required", http.StatusBadRequest)
+		return
+	}
+	if utf8.RuneCountInString(query) > maxGeocodeQueryRunes {
+		WriteError(w, "INVALID_ADDRESS", "Invalid address format", "Query parameter 'q' exceeds maximum length", http.StatusBadRequest)
 		return
 	}
 
@@ -61,32 +70,40 @@ func (h *GeocodeHandler) Handle(w http.ResponseWriter, r *http.Request) {
 
 // handleError는 에러를 적절한 HTTP 응답으로 변환합니다
 func (h *GeocodeHandler) handleError(w http.ResponseWriter, err error, query string) {
+	safeQuery := strings.NewReplacer("\r", " ", "\n", " ").Replace(query)
+	log.Printf("❌ Geocode request failed for query '%s': %v", safeQuery, err)
+
 	code := "GEOCODING_FAILED"
 	message := "Failed to geocode address"
-	details := fmt.Sprintf("Query: %s, Error: %v", query, err)
+	details := "Failed to geocode the provided address"
 	status := http.StatusInternalServerError
 
 	// Domain 에러 타입별 처리
-	switch err {
-	case domain.ErrInvalidAddress:
+	switch {
+	case errors.Is(err, domain.ErrInvalidAddress):
 		code = "INVALID_ADDRESS"
 		message = "Invalid address format"
+		details = "The provided address format is invalid"
 		status = http.StatusBadRequest
-	case domain.ErrProviderTimeout:
+	case errors.Is(err, domain.ErrProviderTimeout):
 		code = "PROVIDER_TIMEOUT"
 		message = "Provider request timeout"
+		details = "Upstream geocoding provider timed out"
 		status = http.StatusGatewayTimeout
-	case domain.ErrProviderUnavailable:
+	case errors.Is(err, domain.ErrProviderUnavailable):
 		code = "PROVIDER_UNAVAILABLE"
 		message = "Provider service unavailable"
+		details = "Upstream geocoding provider is temporarily unavailable"
 		status = http.StatusServiceUnavailable
-	case domain.ErrQuotaExceeded:
+	case errors.Is(err, domain.ErrQuotaExceeded):
 		code = "QUOTA_EXCEEDED"
 		message = "Provider quota exceeded"
+		details = "Geocoding provider quota exceeded"
 		status = http.StatusTooManyRequests
-	case domain.ErrNoResultsFound:
+	case errors.Is(err, domain.ErrNoResultsFound):
 		code = "NO_RESULTS"
 		message = "No results found for the given address"
+		details = "No geocoding results found"
 		status = http.StatusNotFound
 	}
 

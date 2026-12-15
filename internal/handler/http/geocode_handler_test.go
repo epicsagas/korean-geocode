@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/epicsagas/korean-geocode/pkg/domain"
@@ -220,4 +221,35 @@ func TestGeocodeHandler_SuccessWithMetadata(t *testing.T) {
 	assert.Contains(t, w.Body.String(), "kakao_failed")
 	assert.Contains(t, w.Body.String(), "google_success")
 	assert.Contains(t, w.Body.String(), "query")
+}
+
+func TestGeocodeHandler_QueryTooLong(t *testing.T) {
+	handler := NewGeocodeHandler(&MockRouter{})
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/geocode?q="+strings.Repeat("가", maxGeocodeQueryRunes+1), nil)
+	w := httptest.NewRecorder()
+
+	handler.Handle(w, req)
+
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	assert.Contains(t, w.Body.String(), "INVALID_ADDRESS")
+}
+
+func TestGeocodeHandler_DoesNotLeakInternalError(t *testing.T) {
+	mockRouter := &MockRouter{
+		geocodeFunc: func(ctx context.Context, query string) (*router.GeoRouteResult, error) {
+			return nil, errors.New("upstream error key=secret-api-key")
+		},
+	}
+
+	handler := NewGeocodeHandler(mockRouter)
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/geocode?q=test", nil)
+	w := httptest.NewRecorder()
+
+	handler.Handle(w, req)
+
+	assert.Equal(t, http.StatusInternalServerError, w.Code)
+	assert.Equal(t, "nosniff", w.Header().Get("X-Content-Type-Options"))
+	assert.NotContains(t, w.Body.String(), "secret-api-key")
 }

@@ -28,6 +28,7 @@ func WriteJSON(w http.ResponseWriter, data interface{}, status int) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(status)
 
 	if err := json.NewEncoder(w).Encode(response); err != nil {
@@ -47,6 +48,7 @@ func WriteError(w http.ResponseWriter, code, message, details string, status int
 	}
 
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(status)
 
 	if err := json.NewEncoder(w).Encode(response); err != nil {
@@ -63,6 +65,7 @@ func WriteJSONWithMeta(w http.ResponseWriter, data interface{}, meta interface{}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(status)
 
 	if err := json.NewEncoder(w).Encode(response); err != nil {
